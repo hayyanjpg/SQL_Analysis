@@ -17,6 +17,10 @@ SIFT adalah aplikasi web untuk tim bisnis yang punya data (Excel, CSV, atau data
 [![Supabase](https://img.shields.io/badge/Supabase-Auth_%2B_Postgres-3ECF8E?logo=supabase&logoColor=white)](https://supabase.com/)
 [![Vercel](https://img.shields.io/badge/Vercel-Hobby-000000?logo=vercel&logoColor=white)](https://vercel.com/)
 
+**Demo live:** <https://sql-analysis.vercel.app> — login dengan Google atau email.
+
+![Dashboard SIFT](docs/screenshots/02-dashboard.png)
+
 ---
 
 ## Ringkasan lengkap

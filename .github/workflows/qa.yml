@@ -26,7 +26,7 @@ permissions:
 jobs:
   fast-checks:
     name: Fast checks (no LLM)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       SIFT_BASE_URL: https://sql-analysis.vercel.app
       SIFT_API_BASE_URL: https://sql-analysis-el64.vercel.app
@@ -94,7 +94,7 @@ jobs:
   ask-tests:
     name: LLM ask tests (nightly/manual)
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       SIFT_BASE_URL: https://sql-analysis.vercel.app
       SIFT_API_BASE_URL: https://sql-analysis-el64.vercel.app

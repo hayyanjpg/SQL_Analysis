@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description>API terlindungi menolak tanpa token dan menerima token valid</description>
+   <name>TC_API_Auth_Guard</name>
+   <tag>smoke,auth,api</tag>
+   <comment></comment>
+   <testCaseGuid>11111111-0000-0000-0000-000000000010</testCaseGuid>
+</TestCaseEntity>

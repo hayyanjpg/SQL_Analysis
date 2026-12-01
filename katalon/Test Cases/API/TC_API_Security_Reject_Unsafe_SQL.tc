@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description>execute_confirmed menolak SQL tidak aman</description>
+   <name>TC_API_Security_Reject_Unsafe_SQL</name>
+   <tag>smoke,security,api</tag>
+   <comment></comment>
+   <testCaseGuid>11111111-0000-0000-0000-000000000011</testCaseGuid>
+</TestCaseEntity>

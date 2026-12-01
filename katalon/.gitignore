@@ -1,0 +1,15 @@
+/bin/
+/Libs/
+/.cache/
+/Reports/
+/.settings/
+/.classpath
+/.project
+/Drivers/
+/settings/external/
+/settings/internal/com.kms.katalon.composer.testcase.properties
+/settings/internal/com.kms.katalon.composer.project.properties
+/settings/internal/com.kms.katalon.integration.analytics.properties
+/settings/internal/com.kms.katalon.integration.qtest.properties
+*.log
+.DS_Store

@@ -1348,6 +1348,30 @@ npm run build
 sukses menghasilkan `dist/` dan memisahkan chunk `charts`, `supabase`, dan
 `vendor`.
 
+### Automation (Katalon Studio)
+
+Project Katalon ada di `katalon/` dan mencakup Web UI + API, tanpa mengeksekusi SQL destruktif nyata.
+
+- `Test Suites/TS_Smoke_Web` / `TS_Smoke_API` - cek cepat non-LLM.
+- `Test Suites/TS_Regression` - regression rutin non-LLM (web + API).
+- `Test Suites/TS_Ask_Nightly` - fitur ask/LLM; jalankan nightly/manual karena memakai kuota.
+
+GUI (paling mudah): buka Katalon Studio, **File > Open Project**, pilih folder `katalon/`, pilih profile `default`, lalu Run test suite dengan Chrome/Chrome (headless). Profile `default` sudah berisi target produksi dan akun uji.
+
+CLI/KRE:
+
+```bash
+katalonc -noSplash -runMode=console \
+  -projectPath="<repo>/katalon/SIFT_Katalon.prj" \
+  -retry=0 -testSuitePath="Test Suites/TS_Regression" \
+  -executionProfile="default" -browserType="Chrome (headless)" \
+  -apiKey="<KATALON_API_KEY>"
+```
+
+> CI GitHub Actions (`.github/workflows/katalon.yml`) menjalankan frontend unit test + Katalon regression non-LLM pada push/PR, dan `TS_Ask_Nightly` pada schedule/manual. CI butuh secret `KATALON_API_KEY`; KRE license aktif diperlukan untuk eksekusi CLI/KRE. Kredensial uji ada di `Profiles/default.glbl` (repo publik - gunakan akun uji khusus).
+
+Status eksekusi lokal (Katalon 11.7.0, 2 Des 2026): `TS_Smoke_API`, `TS_Smoke_Web`, `TS_Regression`, dan `TS_Ask_Nightly` lulus.
+
 ### Checklist manual
 
 - [ ] Login dengan Google → masuk ke workspace `ws_...`.
@@ -1366,9 +1390,7 @@ sukses menghasilkan `dist/` dan memisahkan chunk `charts`, `supabase`, dan
 - [ ] Buka di lebar 390 px → tidak ada overflow horizontal.
 - [ ] Cek `/api/health` → `legacy_access_key_enabled: false` dan `llm_providers` berisi `groq`.
 
-> Suite pengujian otomatis saat ini terbatas pada logika grafik (`npm test`).
-> Endpoint backend belum memiliki test otomatis; checklist manual di atas tetap
-> dipakai untuk verifikasi alur end-to-end.
+> Automation mencakup logika grafik (`npm test`), Web UI (auth, upload, destructive SQL ack, history, responsive), dan API (health, auth, security). Fitur ask/LLM diuji terpisah di `TS_Ask_Nightly` karena memakai kuota. Checklist manual di atas tetap dipakai untuk verifikasi alur end-to-end.
 
 ### Kualitas frontend
 
@@ -1454,7 +1476,7 @@ Bagian ini penting dibaca sebelum mengekspos aplikasi ke publik.
 - [ ] Simpan hasil ke dasbor (pin), bukan dashboard otomatis penuh.
 - [ ] Job asinkron untuk upload besar dan impor multi-sheet Excel.
 - [ ] Pagination hasil query.
-- [ ] Suite pengujian otomatis + CI (pytest, Playwright, lint).
+- [x] Suite pengujian otomatis Katalon (Web UI + API) + CI GitHub Actions.
 - [ ] Docker Compose untuk PostgreSQL + backend + frontend.
 - [ ] Dukungan multi-bahasa pada antarmuka.
 

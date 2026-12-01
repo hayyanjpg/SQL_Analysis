@@ -1,0 +1,84 @@
+package sift
+
+import static com.kms.katalon.core.testobject.ObjectRepository.findTestObject
+import com.kms.katalon.core.annotation.Keyword
+import com.kms.katalon.core.configuration.RunConfiguration
+import com.kms.katalon.core.model.FailureHandling
+import com.kms.katalon.core.testobject.ConditionType
+import com.kms.katalon.core.testobject.TestObject
+import com.kms.katalon.core.webui.keyword.WebUiBuiltInKeywords as WebUI
+import internal.GlobalVariable
+
+class SiftWebKeywords {
+
+    @Keyword
+    static TestObject makeTestObject(String id, String xpath) {
+        TestObject to = new TestObject(id)
+        to.addProperty('xpath', ConditionType.EQUALS, xpath)
+        return to
+    }
+
+    @Keyword
+    static void openApp() {
+        WebUI.openBrowser('')
+        WebUI.maximizeWindow()
+        WebUI.navigateToUrl(GlobalVariable.BASE_URL)
+        WebUI.waitForPageLoad(GlobalVariable.TIMEOUT)
+    }
+
+    @Keyword
+    static void login(String email = GlobalVariable.TEST_EMAIL, String password = GlobalVariable.TEST_PASSWORD) {
+        WebUI.waitForElementClickable(findTestObject('Auth/btn_TabKataSandi'), GlobalVariable.TIMEOUT)
+        WebUI.click(findTestObject('Auth/btn_TabKataSandi'))
+        WebUI.waitForElementVisible(findTestObject('Auth/inp_Email'), GlobalVariable.TIMEOUT)
+        WebUI.setText(findTestObject('Auth/inp_Email'), email)
+        WebUI.setText(findTestObject('Auth/inp_Password'), password)
+        WebUI.click(findTestObject('Auth/btn_Masuk'))
+    }
+
+    @Keyword
+    static void waitWorkspaceReady() {
+        WebUI.waitForElementVisible(findTestObject('Workspace/txt_Question'), GlobalVariable.TIMEOUT)
+        WebUI.verifyElementVisible(findTestObject('Workspace/txt_Question'))
+    }
+
+    @Keyword
+    static void loginAndOpenWorkspace(String email = GlobalVariable.TEST_EMAIL, String password = GlobalVariable.TEST_PASSWORD) {
+        openApp()
+        login(email, password)
+        waitWorkspaceReady()
+    }
+
+    @Keyword
+    static void askQuestion(String question) {
+        WebUI.waitForElementVisible(findTestObject('Workspace/txt_Question'), GlobalVariable.TIMEOUT)
+        WebUI.clearText(findTestObject('Workspace/txt_Question'))
+        WebUI.setText(findTestObject('Workspace/txt_Question'), question)
+        WebUI.click(findTestObject('Workspace/btn_Jalankan'))
+    }
+
+    @Keyword
+    static String fixturePath(String fileName) {
+        String base = RunConfiguration.getProjectDir().replace('\\', '/')
+        return base + '/Data Files/Upload/' + fileName
+    }
+
+    @Keyword
+    static void uploadFile(String fileName, boolean replace = false) {
+        WebUI.click(findTestObject('Workspace/btn_UnggahDataset'))
+        WebUI.waitForElementVisible(findTestObject('Workspace/dlg_Dialog'), GlobalVariable.TIMEOUT)
+        WebUI.uploadFile(findTestObject('Upload/inp_File'), fixturePath(fileName))
+        if (replace) {
+            TestObject ganti = makeTestObject('btn_Ganti_dyn', "//button[normalize-space()='Ganti']")
+            if (WebUI.waitForElementPresent(ganti, 5, FailureHandling.OPTIONAL)) {
+                WebUI.click(ganti, FailureHandling.OPTIONAL)
+            }
+        }
+        WebUI.click(findTestObject('Upload/btn_UnggahFile'))
+    }
+
+    @Keyword
+    static void closeBrowserSafely() {
+        WebUI.closeBrowser(FailureHandling.OPTIONAL)
+    }
+}

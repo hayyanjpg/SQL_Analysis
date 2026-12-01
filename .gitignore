@@ -37,6 +37,11 @@ htmlcov/
 tmp/
 temp/
 
+# QA artifacts
+artifacts/
+playwright-report/
+test-results/
+
 # Editor & OS
 .vscode/
 .idea/

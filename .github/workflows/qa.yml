@@ -1,0 +1,145 @@
+name: QA - SIFT
+
+on:
+  push:
+    branches: ["main", "feat/**", "fix/**"]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "frontend/dist/**"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "frontend/dist/**"
+  schedule:
+    - cron: "0 22 * * *" # 05:00 WIB, aman untuk kuota harian
+  workflow_dispatch:
+
+concurrency:
+  group: qa-sift-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fast-checks:
+    name: Fast checks (no LLM)
+    runs-on: ubuntu-latest
+    env:
+      SIFT_BASE_URL: https://sql-analysis.vercel.app
+      SIFT_API_BASE_URL: https://sql-analysis-el64.vercel.app
+      SIFT_SUPABASE_URL: ${{ secrets.SIFT_SUPABASE_URL }}
+      SIFT_SUPABASE_ANON_KEY: ${{ secrets.SIFT_SUPABASE_ANON_KEY }}
+      SIFT_TEST_EMAIL: ${{ secrets.SIFT_TEST_EMAIL }}
+      SIFT_TEST_PASSWORD: ${{ secrets.SIFT_TEST_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node (frontend unit tests)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend unit tests
+        working-directory: frontend
+        run: npm test
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install QA dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Install Playwright browser
+        run: python -m playwright install --with-deps chromium
+
+      - name: API tests (no LLM)
+        run: |
+          pytest tests/api -m "not ask" \
+            --html=artifacts/api-fast-report.html \
+            --self-contained-html
+
+      - name: E2E tests (no LLM)
+        run: |
+          pytest tests/e2e -m "not ask" \
+            --html=artifacts/e2e-fast-report.html \
+            --self-contained-html
+
+      - name: Upload QA artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-fast-${{ github.run_id }}
+          path: |
+            artifacts/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ask-tests:
+    name: LLM ask tests (nightly/manual)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      SIFT_BASE_URL: https://sql-analysis.vercel.app
+      SIFT_API_BASE_URL: https://sql-analysis-el64.vercel.app
+      SIFT_SUPABASE_URL: ${{ secrets.SIFT_SUPABASE_URL }}
+      SIFT_SUPABASE_ANON_KEY: ${{ secrets.SIFT_SUPABASE_ANON_KEY }}
+      SIFT_TEST_EMAIL: ${{ secrets.SIFT_TEST_EMAIL }}
+      SIFT_TEST_PASSWORD: ${{ secrets.SIFT_TEST_PASSWORD }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install QA dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Install Playwright browser
+        run: python -m playwright install --with-deps chromium
+
+      - name: API ask tests
+        run: |
+          pytest tests/api -m ask \
+            --html=artifacts/api-ask-report.html \
+            --self-contained-html
+
+      - name: E2E ask tests
+        run: |
+          pytest tests/e2e -m ask \
+            --html=artifacts/e2e-ask-report.html \
+            --self-contained-html
+
+      - name: Upload ask artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: qa-ask-${{ github.run_id }}
+          path: |
+            artifacts/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 14

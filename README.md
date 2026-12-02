@@ -1,10 +1,10 @@
-# SQL_Analysis
+# SIFT — Text-to-SQL Desk
 
-### SIFT — Text-to-SQL Desk
+**Tanya data pakai bahasa sehari-hari, tanpa menulis SQL.**
 
-Platform analitik data berbasis bahasa natural: masuk dengan akun Google atau email, unggah dataset sendiri, ajukan pertanyaan dalam bahasa Indonesia/Inggris, lalu dapatkan tabel, grafik, dan SQL dari PostgreSQL. Setiap akun memiliki ruang data terpisah, dan akun baru mulai dari ruang kosong.
+SIFT adalah aplikasi web untuk tim bisnis yang punya data (Excel, CSV, atau database) tetapi tidak menguasai SQL. Pengguna mengunggah datanya sendiri, bertanya dengan bahasa Indonesia atau Inggris, lalu langsung mendapat **tabel, grafik, dan SQL** yang bisa disalin. Setiap akun memiliki ruang data terpisah, dan perubahan data tidak pernah dijalankan tanpa persetujuan pengguna.
 
-Perubahan data (`INSERT`, `UPDATE`, `DELETE`) tidak pernah dijalankan diam-diam — semuanya menunggu persetujuan eksplisit pengguna.
+**Coba langsung:** <https://sql-analysis.vercel.app> · **Repositori:** `hayyanjpg/SQL_Analysis`
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -22,10 +22,15 @@ Perubahan data (`INSERT`, `UPDATE`, `DELETE`) tidak pernah dijalankan diam-diam 
 ## Daftar isi
 
 - [Ringkasan](#ringkasan)
-- [Status produksi](#status-produksi)
-- [Fitur utama](#fitur-utama)
-- [Arsitektur](#arsitektur)
+- [Untuk siapa aplikasi ini](#untuk-siapa-aplikasi-ini)
+- [Alur pengguna](#alur-pengguna)
+- [Alur sistem](#alur-sistem)
+- [Coba demonya](#coba-demonya)
+- [Yang perlu diketahui sebelum memakai](#yang-perlu-diketahui-sebelum-memakai)
 - [Tech stack](#tech-stack)
+- [Status produksi](#status-produksi)
+- [Screenshots](#screenshots)
+- [Fitur utama](#fitur-utama)
 - [Model data dan isolasi akun](#model-data-dan-isolasi-akun)
 - [Struktur proyek](#struktur-proyek)
 - [Prasyarat](#prasyarat)
@@ -47,17 +52,166 @@ Perubahan data (`INSERT`, `UPDATE`, `DELETE`) tidak pernah dijalankan diam-diam 
 
 ## Ringkasan
 
-SIFT menjembatani pengguna bisnis dan database PostgreSQL tanpa memerlukan pengetahuan SQL. Alur intinya:
+| Pertanyaan | Jawaban singkat |
+|---|---|
+| **Masalah apa yang diselesaikan?** | Tim bisnis punya data, tetapi untuk menjawab satu pertanyaan mereka harus menunggu tim IT menulis query. Permintaan laporan menumpuk, keputusan tertunda. |
+| **Apa yang dilakukan SIFT?** | Pengguna mengunggah datanya sendiri, bertanya dengan bahasa biasa, lalu langsung mendapat tabel, grafik, dan SQL-nya — tanpa perantara. |
+| **Bagaimana data antar pengguna dipisahkan?** | Satu akun = satu ruang data sendiri di PostgreSQL. Akun baru mulai kosong dan tidak bisa melihat data akun lain. |
+| **Apakah aman mengubah data?** | `INSERT`/`UPDATE`/`DELETE` tidak pernah dijalankan diam-diam. Sistem menampilkan SQL yang akan dijalankan, pengguna harus menyetujui dulu. |
+| **Bisa dicoba sekarang?** | Ya — <https://sql-analysis.vercel.app>, login dengan Google atau email. |
 
-1. **Masuk dengan akun** — Google atau email + kata sandi. Situs publik hanya bisa dipakai setelah login; tidak ada kunci akses bersama.
-2. **Unggah data** — CSV, Excel (`.xlsx`/`.xls`), atau skrip `.sql` langsung dari antarmuka. Tabel masuk ke schema PostgreSQL milik akun tersebut.
-3. **Tanya dengan bahasa natural** — backend membaca skema workspace secara *real-time* dan menyuntikkannya ke prompt LLM. Groq menjadi penyedia utama, Gemini menjadi cadangan.
-4. **SELECT langsung dijalankan** — hasil dikembalikan sebagai tabel dan otomatis divisualisasikan sebagai grafik batang atau garis bila bentuk datanya cocok.
-5. **DML menunggu izin** — `INSERT`, `UPDATE`, dan `DELETE` dikembalikan sebagai usulan query. Pengguna membaca SQL-nya, lalu memilih **Izinkan Eksekusi** atau **Batalkan**.
+Tujuan desainnya sederhana: **pengguna bisnis tidak perlu tahu SQL, tetapi tetap memegang kendali penuh atas datanya.**
 
-Pengguna **tidak perlu** menyiapkan API key LLM sendiri. Kunci milik pemilik aplikasi dipakai lewat backend, lalu dibatasi dengan kuota harian per akun.
+---
 
-> Untuk produksi, baca [Batasan dan risiko](#batasan-dan-risiko) terlebih dahulu.
+## Untuk siapa aplikasi ini
+
+| Peran | Kebutuhan sehari-hari | Yang didapat dari SIFT |
+|---|---|---|
+| **Analis / staf operasional** | Menjawab pertanyaan dari file Excel tanpa menunggu tim IT | Unggah file → tanya → tabel dan grafik langsung jadi |
+| **Admin data** | Memperbarui atau merapikan data tanpa menulis SQL | Usulan query ditampilkan lebih dulu, dieksekusi hanya setelah disetujui |
+| **Tim IT / support** | Memberi alat self-service tanpa membuka akses langsung ke database | Isolasi data per akun, kuota harian, rate limit, dan dokumentasi operasional |
+| **Pemilik data** | Tahu persis apa yang akan berubah sebelum perubahan terjadi | SQL mentah terlihat, tombol **Izinkan Eksekusi** / **Batalkan** |
+
+---
+
+## Alur pengguna
+
+### Alur A — Menjawab pertanyaan dari data (alur utama)
+
+```mermaid
+flowchart LR
+    A[Masuk dengan akun] --> B[Unggah CSV, Excel, atau SQL]
+    B --> C[Tanya dengan bahasa sehari-hari]
+    C --> D[Tabel, grafik, dan SQL]
+    D --> E{Perlu ubah data?}
+    E -->|Tidak| F[Salin hasil / selesai]
+    E -->|Ya| G[Tinjau usulan SQL]
+    G --> H[Izinkan atau batalkan]
+    H --> F
+```
+
+| # | Yang dilakukan pengguna | Yang dilihat pengguna |
+|---|---|---|
+| 1 | Masuk dengan Google, tautan/kode email, atau email + kata sandi | Halaman utama dengan daftar tabel milik akunnya (akun baru = kosong) |
+| 2 | Mengunggah file `.csv`, `.xlsx`, `.xls`, atau `.sql` lewat dropzone | Notifikasi berhasil, tabel baru muncul di sidebar |
+| 3 | Memilih tabel yang relevan agar jawaban lebih tepat | Daftar tabel dan kolom yang tersedia |
+| 4 | Mengetik pertanyaan, misalnya *"total penjualan per bulan tahun 2025"* | Tabel hasil dengan format angka, mata uang, persen, dan tanggal |
+| 5 | Melihat hasil | Grafik otomatis (garis untuk tren waktu, batang untuk kategori) dan SQL yang bisa disalin |
+| 6 | (Opsional) membuka dasbor riwayat | Pertanyaan dan SQL sebelumnya, tersimpan per akun di browser |
+
+### Alur B — Mengubah data (butuh persetujuan)
+
+| # | Yang dilakukan pengguna | Yang dilihat pengguna |
+|---|---|---|
+| 1 | Meminta perubahan, misalnya *"naikkan harga kategori minuman 10%"* | Panel kuning berisi **usulan SQL**, belum dieksekusi |
+| 2 | Membaca SQL dan peringatan yang ditampilkan | Penjelasan dampak perubahan |
+| 3 | Memilih **Izinkan Eksekusi** atau **Batalkan** | Jika dibatalkan: data tidak berubah sama sekali |
+| 4 | Jika disetujui | Sistem memvalidasi ulang seluruh aturan dari awal, lalu mengeksekusi dan menampilkan jumlah baris yang berubah |
+
+Aturan penting yang dijaga sistem:
+
+- `UPDATE`/`DELETE` tanpa `WHERE` selalu ditolak.
+- Perintah yang mengubah struktur database (`DROP`, `ALTER`, `TRUNCATE`, `GRANT`, dan sejenisnya) tidak diizinkan lewat pertanyaan biasa.
+- File `.sql` yang berisi perintah destruktif mengembalikan peringatan dan menunggu centang persetujuan.
+- Setiap eksekusi selalu dibatasi waktu (timeout 60 detik) agar satu query tidak mengunci sistem.
+
+---
+
+## Alur sistem
+
+Yang terjadi di belakang layar saat pengguna bertanya:
+
+```text
+Pertanyaan pengguna
+  → verifikasi Bearer token (Supabase Auth)
+  → cek kuota harian akun
+  → baca skema workspace real-time
+  → prompt ke Groq (fallback Gemini bila gagal/kena kuota)
+  → bersihkan output LLM (markdown, backtick, prefiks)
+  → validasi SQL + batas schema/tabel
+  → SELECT: eksekusi dalam transaksi READ-ONLY
+  → DML: kembalikan usulan, tunggu konfirmasi pengguna
+```
+
+```mermaid
+flowchart LR
+    U[Browser] -->|HTTPS| F[Frontend Vercel<br/>React + Vite]
+    F -->|Login / refresh sesi| A[Supabase Auth]
+    F -->|Bearer token + request API| B[Backend Vercel<br/>FastAPI]
+    B -->|Verifikasi token| A
+    B -->|SQLAlchemy + psycopg2| D[(Supabase PostgreSQL)]
+    B -->|Prompt + skema live| G[Groq]
+    B -.->|Fallback bila Groq gagal| M[Google Gemini]
+
+    D --> P[public.workspaces<br/>public.usage_daily]
+    D --> W[ws_24hex<br/>tabel milik akun]
+```
+
+Pemisahan tanggung jawabnya:
+
+| Lapisan | Tugas | Tidak melakukan |
+|---|---|---|
+| Frontend (React) | Menampilkan data, form, grafik, dan konfirmasi | Tidak menyimpan kredensial database, tidak memutuskan query |
+| Backend (FastAPI) | Auth, kuota, validasi SQL, eksekusi, isolasi schema | Tidak mempercayai input dari browser |
+| PostgreSQL | Menyimpan data per akun dan metadata aplikasi | Tidak membuka akses lintas akun |
+
+---
+
+## Coba demonya
+
+Tidak perlu instalasi apa pun:
+
+1. Buka <https://sql-analysis.vercel.app>.
+2. Masuk dengan Google atau email.
+3. Unggah satu file CSV/Excel sederhana, lalu tanyakan sesuatu seperti *"berapa total per kategori?"*.
+
+Akun baru mulai dari ruang kosong, jadi data yang Anda unggah tidak terlihat oleh akun lain.
+
+---
+
+## Yang perlu diketahui sebelum memakai
+
+| Batasan | Dampaknya bagi pengguna |
+|---|---|
+| Hanya **sheet pertama** Excel yang diimpor | Pisahkan sheet menjadi file terpisah bila perlu |
+| Perubahan data **tidak bisa di-undo** | Unduh/backup data sebelum menyetujui `UPDATE`/`DELETE` |
+| Kuota default **15 pertanyaan per akun per hari** (UTC) | Bisa diubah lewat `DAILY_QUESTION_LIMIT` |
+| Hasil `SELECT` tidak dipaksa `LIMIT` | Hindari meminta seluruh isi tabel yang sangat besar |
+| Riwayat hanya tersimpan di browser | Tidak tersinkron antar perangkat |
+| Batas upload di Vercel | 4 MB per file (badan request 4.5 MB) |
+
+Daftar lengkap ada di [Batasan dan risiko](#batasan-dan-risiko).
+
+---
+
+## Tech stack
+
+### Komponen inti
+
+| Bagian | Teknologi | Kenapa dipilih |
+|---|---|---|
+| Antarmuka | React 18 + Vite 5 | SPA cepat, code splitting supaya halaman awal ringan |
+| Styling | Tailwind CSS 3 | Konsistensi tampilan dan kontrol kontras/aksesibilitas |
+| Grafik | Recharts | Tabel hasil bisa langsung divisualisasikan tanpa konfigurasi |
+| API | FastAPI + Uvicorn | Validasi request rapi (Pydantic), OpenAPI otomatis, ringan untuk serverless |
+| Akses database | SQLAlchemy 2 + `psycopg2` | Kontrol transaksi: `READ ONLY`, timeout, dan `search_path` per akun |
+| Database | PostgreSQL 13+ (Supabase) | Satu schema per akun, RLS untuk tabel metadata |
+| Login | Supabase Auth | Google, tautan/OTP email, dan email + kata sandi tanpa membangun auth sendiri |
+| Pembaca file | pandas + openpyxl + xlrd | Menangani CSV, XLSX, dan XLS lama |
+| LLM | Groq (`openai/gpt-oss-120b`), cadangan Gemini | Latensi rendah; cadangan otomatis saat kuota habis |
+| Hosting | Vercel (frontend + backend) | Deploy terpisah, preview per perubahan |
+
+### Detail teknis
+
+| Lapisan | Catatan implementasi |
+|---|---|
+| Validasi | Pydantic v2 untuk skema request/response dan batas panjang |
+| Akses DB | URL dinormalisasi ke `postgresql+psycopg2://` |
+| Frontend | SPA dengan `lazy` code splitting; font di-host sendiri |
+| Ikon | `lucide-react` |
+| Metadata situs | `robots.txt`, `sitemap.xml`, `llms.txt`, `ai-catalog.json` di `frontend/public` |
+| Rate limit | Per IP, di memori proses (lihat batasan serverless) |
 
 ---
 
@@ -149,59 +303,6 @@ Dokumen ini menggambarkan mode publik **login-only**. Panduan `DEPLOY.md` dan `r
 - **Google OAuth** — login dengan akun Google asli.
 - Layar **Atur kata sandi baru** muncul otomatis saat pengguna datang dari tautan reset.
 - Sesi diverifikasi ke Supabase Auth; hasil verifikasi token di-cache 5 menit untuk mengurangi panggilan HTTP.
-
----
-
-## Arsitektur
-
-```mermaid
-flowchart LR
-    U[Browser] -->|HTTPS| F[Frontend Vercel<br/>React + Vite]
-    F -->|Login / refresh sesi| A[Supabase Auth]
-    F -->|Bearer token + request API| B[Backend Vercel<br/>FastAPI]
-    B -->|Verifikasi token| A
-    B -->|SQLAlchemy + psycopg2| D[(Supabase PostgreSQL)]
-    B -->|Prompt + skema live| G[Groq]
-    B -.->|Fallback bila Groq gagal| M[Google Gemini]
-
-    D --> P[public.workspaces<br/>public.usage_daily]
-    D --> W[ws_24hex<br/>tabel milik akun]
-```
-
-Alur satu pertanyaan:
-
-```text
-Pertanyaan pengguna
-  → verifikasi Bearer token
-  → cek kuota harian akun
-  → baca skema workspace real-time
-  → prompt ke Groq (fallback Gemini)
-  → bersihkan output LLM
-  → validasi SQL + batas schema/tabel
-  → SELECT: eksekusi read-only
-  → DML: kembalikan usulan, tunggu konfirmasi
-```
-
----
-
-## Tech stack
-
-| Lapisan | Teknologi | Catatan |
-|---|---|---|
-| Backend | FastAPI + Uvicorn | API, validasi request, dependency auth |
-| Validasi | Pydantic v2 | Skema request/response dan batas panjang |
-| Database | PostgreSQL 13+ | Supabase Free untuk produksi |
-| Akses DB | SQLAlchemy 2.x + `psycopg2-binary` | URL dinormalisasi ke `postgresql+psycopg2://` |
-| Upload | pandas + openpyxl + xlrd | CSV, XLSX, XLS |
-| LLM utama | Groq API (`openai/gpt-oss-120b`) | Dipanggil lewat HTTP `requests` |
-| LLM cadangan | Google Gemini (`google-generativeai`) | Fallback otomatis |
-| Auth | Supabase Auth | Google, email magic link/OTP, email + kata sandi |
-| Frontend | React 18 + Vite 5 | SPA, code splitting dengan `lazy` |
-| Styling | Tailwind CSS 3 | Desain “text → SQL desk” |
-| Grafik | Recharts | Bar chart dan line chart |
-| Ikon | lucide-react | Ikon antarmuka |
-| Hosting | Vercel Hobby | Frontend dan backend sebagai dua project |
-| Metadata situs | `robots.txt`, `sitemap.xml`, `llms.txt`, `ai-catalog.json` | Ada di `frontend/public` |
 
 ---
 

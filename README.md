@@ -341,6 +341,30 @@ Tidak perlu instalasi apa pun:
 
 Akun baru mulai dari ruang kosong, jadi data yang Anda unggah tidak terlihat oleh akun lain.
 
+### Dataset demo (simulasi, bukan data PERURI)
+
+Untuk demo cepat dengan konteks perusahaan, repo ini menyertakan dataset simulasi di `docs/demo/`:
+
+| File | Isi | Ukuran |
+|---|---|---:|
+| [`docs/demo/realisasi_lini_usaha_2024_2025.csv`](docs/demo/realisasi_lini_usaha_2024_2025.csv) | 120 baris, 5 lini usaha × 24 bulan (2024–2025) | ~13 KB |
+| [`docs/demo/master_lini_usaha.csv`](docs/demo/master_lini_usaha.csv) | Daftar lini usaha dan divisi | < 1 KB |
+
+Kolom utama: `bulan`, `lini_usaha`, `divisi`, `satuan`, `target_volume`, `realisasi_volume`, `pendapatan_ribu`, `biaya_bahan_ribu`, `biaya_operasional_ribu`, `laba_kotor_ribu`, `pendapatan_miliar`. Nilai uang dalam **ribu rupiah** (contoh: `177.858.000` = Rp177.858.000.000).
+
+Contoh pertanyaan yang bisa langsung dicoba:
+
+| Pertanyaan | Yang seharusnya terlihat |
+|---|---|
+| "Tampilkan total pendapatan per bulan sepanjang 2025" | 12 baris; puncak Des 222,32 miliar, terendah Feb 167,57 miliar |
+| "Berapa total pendapatan tahun 2025?" | 2.364.285.000 ribu (~Rp2,36 triliun) |
+| "Bandingkan pendapatan 2025 dengan 2024" | 2024: 2.209.612.000 ribu; 2025 naik ~7% |
+| "Lini usaha mana dengan margin laba kotor tertinggi?" | Dokumen Sekuriti (38%), lalu Uang Kertas (34%) |
+| "Bulan dan lini mana realisasi paling jauh di bawah target?" | Uang Logam Nov 2025, realisasi 84% dari target |
+| "Naikkan target volume Uang Logam November 2025 sebesar 5%" | SIFT mengusulkan SQL dan meminta konfirmasi sebelum eksekusi |
+
+> Data ini **simulasi** yang dibuat untuk demonstrasi. Angka tidak merepresentasikan laporan atau data internal perusahaan mana pun.
+
 ---
 
 ## Yang perlu diketahui sebelum memakai
@@ -506,7 +530,7 @@ primary key (user_id, day)
 
 `schema.sql` dan `seed.py` membuat tabel contoh `customers`, `products`, dan `sales` di schema **`public`**. Data ini hanya terlihat dalam mode kunci akses lokal (`API_ACCESS_KEY` / `ALLOW_ANONYMOUS_LEGACY`), **bukan** di akun yang login.
 
-Untuk multi-user, tidak perlu menjalankan `seed.py`. Cukup login; backend membuat workspace kosong untuk akun tersebut.
+Untuk multi-user, tidak perlu menjalankan `seed.py`. Cukup login; backend membuat workspace kosong untuk akun tersebut. Untuk dataset demo berbentuk CSV, lihat [Dataset demo](#dataset-demo-simulasi-bukan-data-peruri).
 
 ### 4. Alur pembuatan workspace
 

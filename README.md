@@ -19,37 +19,6 @@ SIFT adalah aplikasi web untuk tim bisnis yang punya data (Excel, CSV, atau data
 
 ---
 
-## Daftar isi
-
-- [Ringkasan lengkap](#ringkasan-lengkap)
-- [Untuk siapa aplikasi ini](#untuk-siapa-aplikasi-ini)
-- [Alur pengguna](#alur-pengguna)
-- [Alur sistem](#alur-sistem)
-- [Coba demonya](#coba-demonya)
-- [Yang perlu diketahui sebelum memakai](#yang-perlu-diketahui-sebelum-memakai)
-- [Tech stack](#tech-stack)
-- [Status produksi](#status-produksi)
-- [Screenshots](#screenshots)
-- [Fitur utama](#fitur-utama)
-- [Model data dan isolasi akun](#model-data-dan-isolasi-akun)
-- [Struktur proyek](#struktur-proyek)
-- [Prasyarat](#prasyarat)
-- [Instalasi](#instalasi)
-- [Konfigurasi environment](#konfigurasi-environment)
-- [Menjalankan aplikasi](#menjalankan-aplikasi)
-- [Deploy publik](#deploy-publik)
-- [Dokumentasi API](#dokumentasi-api)
-- [Aturan keamanan](#aturan-keamanan)
-- [Verifikasi](#verifikasi)
-- [Batasan dan risiko](#batasan-dan-risiko)
-- [Troubleshooting](#troubleshooting)
-- [Roadmap](#roadmap)
-- [Kontribusi](#kontribusi)
-- [Lisensi](#lisensi)
-- [Ucapan terima kasih](#ucapan-terima-kasih)
-
----
-
 ## Ringkasan lengkap
 
 **Kesimpulan:** SIFT adalah aplikasi web yang membuat data bisa ditanyai dengan bahasa sehari-hari. Pengguna mengunggah CSV/Excel, bertanya, lalu mendapat tabel, grafik, dan SQL — tanpa perlu menguasai SQL dan tanpa menunggu tim IT. Setiap akun punya ruang data sendiri, setiap perubahan data harus disetujui pengguna, dan setiap pertanyaan melewati kuota serta validasi sebelum menyentuh database. Aplikasi sudah berjalan di produksi (Vercel + Supabase), dan semua keputusan teknisnya tercatat di file ini — termasuk hal-hal yang belum selesai.
@@ -101,6 +70,37 @@ Tujuan desainnya sederhana: **pengguna bisnis tidak perlu tahu SQL, tetapi tetap
 | Batas upload di Vercel | 4 MB per file |
 
 > **Kalau hanya punya satu menit:** baca **Kesimpulan** di atas, lalu baris **Batasan dan risiko** pada peta dokumentasi.
+
+---
+
+## Daftar isi
+
+- [Ringkasan lengkap](#ringkasan-lengkap)
+- [Untuk siapa aplikasi ini](#untuk-siapa-aplikasi-ini)
+- [Alur pengguna](#alur-pengguna)
+- [Alur sistem](#alur-sistem)
+- [Coba demonya](#coba-demonya)
+- [Yang perlu diketahui sebelum memakai](#yang-perlu-diketahui-sebelum-memakai)
+- [Tech stack](#tech-stack)
+- [Status produksi](#status-produksi)
+- [Screenshots](#screenshots)
+- [Fitur utama](#fitur-utama)
+- [Model data dan isolasi akun](#model-data-dan-isolasi-akun)
+- [Struktur proyek](#struktur-proyek)
+- [Prasyarat](#prasyarat)
+- [Instalasi](#instalasi)
+- [Konfigurasi environment](#konfigurasi-environment)
+- [Menjalankan aplikasi](#menjalankan-aplikasi)
+- [Deploy publik](#deploy-publik)
+- [Dokumentasi API](#dokumentasi-api)
+- [Aturan keamanan](#aturan-keamanan)
+- [Verifikasi](#verifikasi)
+- [Batasan dan risiko](#batasan-dan-risiko)
+- [Troubleshooting](#troubleshooting)
+- [Roadmap](#roadmap)
+- [Kontribusi](#kontribusi)
+- [Lisensi](#lisensi)
+- [Ucapan terima kasih](#ucapan-terima-kasih)
 
 ---
 

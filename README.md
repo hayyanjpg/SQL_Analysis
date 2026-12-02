@@ -1,10 +1,10 @@
-# SQL_Analysis
+# SIFT — Text-to-SQL Desk
 
-### SIFT — Text-to-SQL Desk
+**Tanya data pakai bahasa sehari-hari, tanpa menulis SQL.**
 
-Platform analitik data berbasis bahasa natural: masuk dengan akun Google atau email, unggah dataset sendiri, ajukan pertanyaan dalam bahasa Indonesia/Inggris, lalu dapatkan tabel, grafik, dan SQL dari PostgreSQL. Setiap akun memiliki ruang data terpisah, dan akun baru mulai dari ruang kosong.
+SIFT adalah aplikasi web untuk tim bisnis yang punya data (Excel, CSV, atau database) tetapi tidak menguasai SQL. Pengguna mengunggah datanya sendiri, bertanya dengan bahasa Indonesia atau Inggris, lalu langsung mendapat **tabel, grafik, dan SQL** yang bisa disalin. Setiap akun memiliki ruang data terpisah, dan perubahan data tidak pernah dijalankan tanpa persetujuan pengguna.
 
-Perubahan data (`INSERT`, `UPDATE`, `DELETE`) tidak pernah dijalankan diam-diam — semuanya menunggu persetujuan eksplisit pengguna.
+**Coba langsung:** <https://sql-analysis.vercel.app> · **Repositori:** `hayyanjpg/SQL_Analysis`
 
 [![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.100%2B-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -19,13 +19,72 @@ Perubahan data (`INSERT`, `UPDATE`, `DELETE`) tidak pernah dijalankan diam-diam 
 
 ---
 
+## Ringkasan lengkap
+
+**Kesimpulan:** SIFT adalah aplikasi web yang membuat data bisa ditanyai dengan bahasa sehari-hari. Pengguna mengunggah CSV/Excel, bertanya, lalu mendapat tabel, grafik, dan SQL — tanpa perlu menguasai SQL dan tanpa menunggu tim IT. Setiap akun punya ruang data sendiri, setiap perubahan data harus disetujui pengguna, dan setiap pertanyaan melewati kuota serta validasi sebelum menyentuh database. Aplikasi sudah berjalan di produksi (Vercel + Supabase), dan semua keputusan teknisnya tercatat di file ini — termasuk hal-hal yang belum selesai.
+
+### Empat pertanyaan inti
+
+| Pertanyaan | Jawaban singkat |
+|---|---|
+| **Masalah apa yang diselesaikan?** | Tim bisnis punya data, tetapi untuk menjawab satu pertanyaan mereka harus menunggu tim IT menulis query. Permintaan laporan menumpuk, keputusan tertunda. |
+| **Apa yang dilakukan SIFT?** | Pengguna mengunggah datanya sendiri, bertanya dengan bahasa biasa, lalu langsung mendapat tabel, grafik, dan SQL-nya — tanpa perantara. |
+| **Bagaimana data antar pengguna dipisahkan?** | Satu akun = satu ruang data sendiri di PostgreSQL. Akun baru mulai kosong dan tidak bisa melihat data akun lain. |
+| **Apakah aman mengubah data?** | `INSERT`/`UPDATE`/`DELETE` tidak pernah dijalankan diam-diam. Sistem menampilkan SQL yang akan dijalankan, pengguna harus menyetujui dulu. |
+
+Tujuan desainnya sederhana: **pengguna bisnis tidak perlu tahu SQL, tetapi tetap memegang kendali penuh atas datanya.**
+
+### Peta dokumentasi — satu baris per bagian
+
+| Bagian | Kesimpulan | Detail |
+|---|---|---|
+| Untuk siapa | Empat peran: analis/staf operasional, admin data, tim IT/support, dan pemilik data | [lihat](#untuk-siapa-aplikasi-ini) |
+| Alur pengguna | Masuk → unggah → pilih tabel → tanya → tabel/grafik/SQL → riwayat; perubahan data selalu lewat persetujuan | [lihat](#alur-pengguna) |
+| Arsitektur & alur program | Login → kuota → skema live → LLM (Groq, cadangan Gemini) → validasi SQL → SELECT *read-only* atau usulan DML | [lihat](#arsitektur-dan-alur-program) |
+| Fitur utama | Upload CSV/Excel/SQL, isolasi schema per akun, validasi SQL, human-in-the-loop, grafik otomatis, login tiga cara | [lihat](#fitur-utama) |
+| Model data | Schema `public` hanya metadata (`workspaces`, `usage_daily`); data pengguna tinggal di schema `ws_<24 hex>` masing-masing | [lihat](#model-data-dan-isolasi-akun) |
+| Struktur proyek | Backend Python di root (`main.py`, `auth.py`, `llm.py`, dst.), frontend React di `frontend/`, migrasi di `supabase/migrations/` | [lihat](#struktur-proyek) |
+| Prasyarat & instalasi | Python 3.11+, Node 18+, PostgreSQL 13+, Groq key, project Supabase; instalasi lima langkah | [lihat](#instalasi) |
+| Konfigurasi environment | Wajib: `DATABASE_URL`, `GROQ_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`. Opsional: kuota, CORS, batas upload, rate limit | [lihat](#konfigurasi-environment) |
+| Menjalankan aplikasi | Backend `uvicorn main:app --port 8000`, frontend `npm run dev` (Vite, port 5173) | [lihat](#menjalankan-aplikasi) |
+| Deploy publik | Frontend dan backend sebagai dua project Vercel, database + auth di Supabase, health check `/api/health` | [lihat](#deploy-publik) |
+| Dokumentasi API | Enam endpoint (delapan skenario): `auth/me`, `quota`, `tables`, `ask` (SELECT & DML), `execute_confirmed`, `upload` (file & SQL) | [lihat](#dokumentasi-api) |
+| Aturan keamanan | Validasi SQL berbasis *state machine*, blocklist DDL/fungsi berbahaya, isolasi schema, rate limit per IP, CORS terbatas | [lihat](#aturan-keamanan) |
+| Verifikasi | `compileall`, `npm test`, build produksi, dan checklist manual; Lighthouse mobile 97 performa dengan aksesibilitas 100 | [lihat](#verifikasi) |
+| Batasan dan risiko | 13 poin terbuka, antara lain role database belum dipisah, tidak ada undo, belum ada audit log, rate limit masih in-memory | [lihat](#batasan-dan-risiko) |
+| Troubleshooting | 27 keluhan umum beserta penyebab dan solusinya (401, 403, 409, 413, 429, 503, CORS, upload) | [lihat](#troubleshooting) |
+| Roadmap | Sudah: auth, kuota, fallback LLM, konfirmasi operasi destruktif. Berikutnya: role DB terpisah, audit log, automated test + CI, pagination | [lihat](#roadmap) |
+| Kontribusi & lisensi | Pull request disertai skenario pengujian; file lisensi belum ditambahkan | [lihat](#kontribusi) |
+
+### Angka kunci
+
+| Metrik | Nilai |
+|---|---|
+| Endpoint API (skenario terdokumentasi) | 6 (8) |
+| Item checklist verifikasi manual | 15 |
+| Keluhan di tabel troubleshooting | 27 |
+| Batasan yang didokumentasikan | 13 |
+| Lighthouse mobile: performa / aksesibilitas / best practices / SEO | 97 / 100 / 100 / 100 |
+| Kuota default | 15 pertanyaan per akun per hari |
+| Timeout query | 60 detik |
+| Batas upload di Vercel | 4 MB per file |
+
+> **Kalau hanya punya satu menit:** baca **Kesimpulan** di atas, lalu baris **Batasan dan risiko** pada peta dokumentasi.
+
+---
+
 ## Daftar isi
 
-- [Ringkasan](#ringkasan)
-- [Status produksi](#status-produksi)
-- [Fitur utama](#fitur-utama)
-- [Arsitektur](#arsitektur)
+- [Ringkasan lengkap](#ringkasan-lengkap)
+- [Untuk siapa aplikasi ini](#untuk-siapa-aplikasi-ini)
+- [Alur pengguna](#alur-pengguna)
+- [Arsitektur dan alur program](#arsitektur-dan-alur-program)
+- [Coba demonya](#coba-demonya)
+- [Yang perlu diketahui sebelum memakai](#yang-perlu-diketahui-sebelum-memakai)
 - [Tech stack](#tech-stack)
+- [Status produksi](#status-produksi)
+- [Screenshots](#screenshots)
+- [Fitur utama](#fitur-utama)
 - [Model data dan isolasi akun](#model-data-dan-isolasi-akun)
 - [Struktur proyek](#struktur-proyek)
 - [Prasyarat](#prasyarat)
@@ -45,19 +104,274 @@ Perubahan data (`INSERT`, `UPDATE`, `DELETE`) tidak pernah dijalankan diam-diam 
 
 ---
 
-## Ringkasan
+## Untuk siapa aplikasi ini
 
-SIFT menjembatani pengguna bisnis dan database PostgreSQL tanpa memerlukan pengetahuan SQL. Alur intinya:
+| Peran | Kebutuhan sehari-hari | Yang didapat dari SIFT |
+|---|---|---|
+| **Analis / staf operasional** | Menjawab pertanyaan dari file Excel tanpa menunggu tim IT | Unggah file → tanya → tabel dan grafik langsung jadi |
+| **Admin data** | Memperbarui atau merapikan data tanpa menulis SQL | Usulan query ditampilkan lebih dulu, dieksekusi hanya setelah disetujui |
+| **Tim IT / support** | Memberi alat self-service tanpa membuka akses langsung ke database | Isolasi data per akun, kuota harian, rate limit, dan dokumentasi operasional |
+| **Pemilik data** | Tahu persis apa yang akan berubah sebelum perubahan terjadi | SQL mentah terlihat, tombol **Izinkan Eksekusi** / **Batalkan** |
 
-1. **Masuk dengan akun** — Google atau email + kata sandi. Situs publik hanya bisa dipakai setelah login; tidak ada kunci akses bersama.
-2. **Unggah data** — CSV, Excel (`.xlsx`/`.xls`), atau skrip `.sql` langsung dari antarmuka. Tabel masuk ke schema PostgreSQL milik akun tersebut.
-3. **Tanya dengan bahasa natural** — backend membaca skema workspace secara *real-time* dan menyuntikkannya ke prompt LLM. Groq menjadi penyedia utama, Gemini menjadi cadangan.
-4. **SELECT langsung dijalankan** — hasil dikembalikan sebagai tabel dan otomatis divisualisasikan sebagai grafik batang atau garis bila bentuk datanya cocok.
-5. **DML menunggu izin** — `INSERT`, `UPDATE`, dan `DELETE` dikembalikan sebagai usulan query. Pengguna membaca SQL-nya, lalu memilih **Izinkan Eksekusi** atau **Batalkan**.
+---
 
-Pengguna **tidak perlu** menyiapkan API key LLM sendiri. Kunci milik pemilik aplikasi dipakai lewat backend, lalu dibatasi dengan kuota harian per akun.
+## Alur pengguna
 
-> Untuk produksi, baca [Batasan dan risiko](#batasan-dan-risiko) terlebih dahulu.
+### Alur A — Menjawab pertanyaan dari data (alur utama)
+
+```mermaid
+flowchart LR
+    A[Masuk dengan akun] --> B[Unggah CSV, Excel, atau SQL]
+    B --> C[Tanya dengan bahasa sehari-hari]
+    C --> D[Tabel, grafik, dan SQL]
+    D --> E{Perlu ubah data?}
+    E -->|Tidak| F[Salin hasil / selesai]
+    E -->|Ya| G[Tinjau usulan SQL]
+    G --> H[Izinkan atau batalkan]
+    H --> F
+```
+
+| # | Yang dilakukan pengguna | Yang dilihat pengguna |
+|---|---|---|
+| 1 | Masuk dengan Google, tautan/kode email, atau email + kata sandi | Halaman utama dengan daftar tabel milik akunnya (akun baru = kosong) |
+| 2 | Mengunggah file `.csv`, `.xlsx`, `.xls`, atau `.sql` lewat dropzone | Notifikasi berhasil, tabel baru muncul di sidebar |
+| 3 | Memilih tabel yang relevan agar jawaban lebih tepat | Daftar tabel dan kolom yang tersedia |
+| 4 | Mengetik pertanyaan, misalnya *"total penjualan per bulan tahun 2025"* | Tabel hasil dengan format angka, mata uang, persen, dan tanggal |
+| 5 | Melihat hasil | Grafik otomatis (garis untuk tren waktu, batang untuk kategori) dan SQL yang bisa disalin |
+| 6 | (Opsional) membuka dasbor riwayat | Pertanyaan dan SQL sebelumnya, tersimpan per akun di browser |
+
+### Alur B — Mengubah data (butuh persetujuan)
+
+| # | Yang dilakukan pengguna | Yang dilihat pengguna |
+|---|---|---|
+| 1 | Meminta perubahan, misalnya *"naikkan harga kategori minuman 10%"* | Panel kuning berisi **usulan SQL**, belum dieksekusi |
+| 2 | Membaca SQL dan peringatan yang ditampilkan | Penjelasan dampak perubahan |
+| 3 | Memilih **Izinkan Eksekusi** atau **Batalkan** | Jika dibatalkan: data tidak berubah sama sekali |
+| 4 | Jika disetujui | Sistem memvalidasi ulang seluruh aturan dari awal, lalu mengeksekusi dan menampilkan jumlah baris yang berubah |
+
+Aturan penting yang dijaga sistem:
+
+- `UPDATE`/`DELETE` tanpa `WHERE` selalu ditolak.
+- Perintah yang mengubah struktur database (`DROP`, `ALTER`, `TRUNCATE`, `GRANT`, dan sejenisnya) tidak diizinkan lewat pertanyaan biasa.
+- File `.sql` yang berisi perintah destruktif mengembalikan peringatan dan menunggu centang persetujuan.
+- Setiap eksekusi selalu dibatasi waktu (timeout 60 detik) agar satu query tidak mengunci sistem.
+
+---
+
+## Arsitektur dan alur program
+
+Aplikasi ini sengaja dibuat dengan satu aturan: **browser tidak pernah dipercaya, dan LLM tidak pernah diberi kunci.** Semua keputusan yang menyangkut data ada di backend, dan semua yang menyentuh database harus lolos validasi lebih dulu.
+
+```mermaid
+flowchart TB
+    subgraph Browser
+        UI["React 18 + Vite<br/>App.jsx + komponen"]
+        AX["axios + interceptor<br/>api.js"]
+    end
+
+    subgraph Supabase
+        AUTH["Supabase Auth<br/>token, OAuth, OTP"]
+        PG[("PostgreSQL<br/>public + ws_xxx")]
+    end
+
+    subgraph "Vercel — backend Python"
+        MW["Middleware<br/>rate limit + CORS"]
+        API["FastAPI<br/>main.py"]
+        AU["auth.py<br/>cache 5 menit"]
+        QU["quota.py"]
+        WS["workspaces.py"]
+        VAL["Validator SQL<br/>skeleton + schema"]
+    end
+
+    LLM["Groq (utama)<br/>Gemini (cadangan)"]
+
+    UI --> AX
+    AX -->|"HTTPS + Bearer token"| MW
+    MW --> API
+    API --> AU
+    AU -->|"verifikasi token"| AUTH
+    API --> QU
+    API --> WS
+    WS --> PG
+    API --> VAL
+    VAL --> PG
+    API -->|"prompt: skema + pertanyaan"| LLM
+    UI -.->|"login / sesi saja"| AUTH
+```
+
+### Empat prinsip hubungan antar komponen
+
+| Prinsip | Konsekuensinya |
+|---|---|
+| Browser tidak pernah menyentuh database | Tidak ada kredensial database di frontend; hanya backend yang memegang `DATABASE_URL` |
+| LLM tidak punya akses ke database | Groq/Gemini hanya menerima nama tabel, kolom, tipe, PK/FK — **bukan isi data** — dan hanya mengembalikan teks SQL |
+| Satu akun = satu schema | Schema ditentukan dari token login (`require_scope`), bukan dari input browser |
+| Perubahan data selalu dua langkah | `/api/ask` hanya mengusulkan; `/api/execute_confirmed` baru mengeksekusi setelah validasi ulang |
+
+### Komponen dan hubungannya
+
+| Komponen | Teknologi | Peran | Terhubung lewat |
+|---|---|---|---|
+| Antarmuka | React 18 + Vite 5 + Tailwind 3 + Recharts | Menampilkan form, tabel, grafik, dan panel konfirmasi | Backend (HTTPS/JSON); Supabase hanya untuk login |
+| Klien HTTP | axios + interceptor | Menempelkan `Authorization: Bearer` di setiap request, mendeteksi `401` | Backend |
+| Auth klien | `@supabase/supabase-js` | Login Google/OTP/password, menyimpan sesi | Supabase Auth |
+| API | FastAPI + Uvicorn + Pydantic | Endpoint, validasi request, orkestrasi alur | Seluruh komponen |
+| Middleware | Rate limit + CORS | Membatasi request mahal per IP; menambah header CORS pada respons error | Sebelum route dieksekusi |
+| Auth server | `auth.py` + cache 300 detik | Memverifikasi token ke Supabase, menyimpan hasil sementara | Supabase Auth |
+| Kuota | `quota.py` | Menghitung pemakaian harian per akun dan mengembalikannya bila LLM gagal | PostgreSQL `public.usage_daily` |
+| Workspace | `workspaces.py` | Membuat dan memastikan schema `ws_<24 hex>` milik akun | PostgreSQL |
+| Akses database | SQLAlchemy 2 + `psycopg2` | Connection pool, transaksi, `search_path`, `statement_timeout` | PostgreSQL |
+| Database | PostgreSQL 13+ (Supabase) | `public` untuk metadata, `ws_xxx` untuk data pengguna | Backend |
+| LLM | Groq `gpt-oss-120b`, cadangan Gemini | Menerjemahkan pertanyaan menjadi SQL | Backend (HTTPS), tanpa akses database |
+| Hosting | Vercel (dua project) | Menyajikan frontend statis dan backend serverless | Internet |
+
+Alasan pemilihan yang perlu diingat: Vite **code splitting** menjaga halaman awal tetap ringan; Tailwind memudahkan kontrol kontras dan aksesibilitas; SQLAlchemy dipakai karena butuh kendali transaksi (`READ ONLY`, timeout, `search_path`), bukan sekadar ORM; Supabase Auth menghindari membangun sistem login sendiri; Groq dipilih karena latensinya rendah dan kuota gratisnya besar, dengan Gemini sebagai jaring pengaman.
+
+### Alur program
+
+#### 1. Login dan sesi
+
+```text
+LoginScreen.jsx
+  → supabase.auth (Google / OTP / email + kata sandi)
+  → sesi disimpan supabase-js di browser (access_token)
+  → axios interceptor (api.js) menempelkan Bearer di setiap request
+  → backend: require_user() → verify_access_token() → cache 300 detik
+  → require_scope() → get_or_create_workspace(user.id) → schema ws_xxx
+```
+
+Token yang tidak valid **tidak** otomatis jatuh ke kunci akses bersama. Ini disengaja supaya sesi kedaluwarsa tidak diam-diam membaca data pemilik.
+
+#### 2. Upload data
+
+```text
+UploadDataset.jsx → POST /api/upload (multipart)
+  → middleware rate limit (10 request / 10 menit per IP)
+  → _read_upload(): cek ukuran file (4 MB di Vercel)
+  → kalau .sql:
+        validate_sql_script() → deteksi perintah destruktif
+        → ada DROP/TRUNCATE? 409 + daftar peringatan (belum dijalankan)
+        → setelah disetujui: dijalankan atomik dalam satu transaksi
+  → kalau .csv/.xlsx/.xls:
+        pandas membaca file → nama tabel/kolom dinormalisasi
+        → CREATE TABLE di schema akun (if_exists: fail / replace / append)
+        → INSERT baris
+  → respons: nama tabel + jumlah baris
+  → frontend memuat ulang daftar tabel di sidebar
+```
+
+#### 3. Tanya data (SELECT)
+
+```mermaid
+sequenceDiagram
+    participant U as Pengguna
+    participant F as React
+    participant M as Middleware
+    participant A as FastAPI
+    participant Q as quota.py
+    participant P as PostgreSQL
+    participant L as Groq / Gemini
+
+    U->>F: mengetik pertanyaan
+    F->>M: POST /api/ask + Bearer token
+    M->>M: cek rate limit (IP + path)
+    M->>A: teruskan request
+    A->>A: require_scope() → schema akun
+    A->>Q: try_consume(user)
+    Q->>P: perbarui usage_daily
+    A->>P: baca tabel, kolom, PK/FK
+    A->>L: prompt (skema + pertanyaan)
+    L-->>A: teks SQL
+    A->>A: normalize → validasi → batasi schema/tabel
+    A->>P: SELECT dalam transaksi READ ONLY
+    P-->>A: kolom + baris
+    A->>A: rollback transaksi
+    A-->>F: baris + header kuota + nama provider
+    F-->>U: tabel, grafik, dan SQL
+```
+
+Detail yang membedakan:
+
+- **Validasi bukan regex.** `sql_skeleton()` membaca SQL dengan *state machine* yang memahami komentar, string literal, quoted identifier, dan dollar-quoted block. `SELECT 'DROP TABLE'` tidak salah diblokir, dan trik seperti `DR/**/OP` tidak lolos.
+- **SELECT selalu `READ ONLY` + `statement_timeout` 60 detik, lalu `rollback`.** Tidak ada perubahan tak sengaja, dan query berat tidak menggantung.
+- **`search_path` diarahkan ke `ws_xxx`, bukan `public`.** Inilah yang membuat tabel tanpa nama schema otomatis jatuh ke ruang data akun.
+- **Kuota diambil sebelum LLM dipanggil dan dikembalikan bila provider gagal.** Pengguna tidak dirugikan oleh error di sisi kami.
+
+#### 4. Mengubah data (DML)
+
+```text
+POST /api/ask
+  → LLM menghasilkan UPDATE / DELETE / INSERT
+  → validate_generated_sql() → kind = "modify"
+  → TIDAK dieksekusi: kembalikan status "require_confirmation" + SQL
+
+Pengguna menekan "Izinkan Eksekusi"
+  → POST /api/execute_confirmed
+  → SQL dinormalisasi ulang dari payload
+  → validasi diulang dari nol (wajib "modify"; SELECT ditolak)
+  → batas schema + tabel diperiksa lagi
+  → execute_modification(): transaksi commit, timeout 60 detik
+  → respons: jumlah baris terpengaruh (rowcount)
+```
+
+Payload dari browser tidak dipercaya: query yang sama divalidasi ulang seolah-olah baru datang dari LLM.
+
+### Peta file
+
+| Bagian | File |
+|---|---|
+| Endpoint, validasi SQL, upload, rate limit, prompt | `main.py` |
+| Verifikasi token dan diagnostik login | `auth.py` |
+| Engine, session, normalisasi `DATABASE_URL` | `database.py` |
+| Pembuatan dan validasi schema per akun | `workspaces.py` |
+| Kuota harian per akun | `quota.py` |
+| Panggilan Groq (HTTP) dan urutan fallback | `llm.py`, `main.py` |
+| UI, state, dan komponen | `frontend/src/App.jsx`, `frontend/src/components/` |
+| Token otomatis dan peta endpoint | `frontend/src/api.js` |
+
+---
+
+## Coba demonya
+
+Tidak perlu instalasi apa pun:
+
+1. Buka <https://sql-analysis.vercel.app>.
+2. Masuk dengan Google atau email.
+3. Unggah satu file CSV/Excel sederhana, lalu tanyakan sesuatu seperti *"berapa total per kategori?"*.
+
+Akun baru mulai dari ruang kosong, jadi data yang Anda unggah tidak terlihat oleh akun lain.
+
+---
+
+## Yang perlu diketahui sebelum memakai
+
+| Batasan | Dampaknya bagi pengguna |
+|---|---|
+| Hanya **sheet pertama** Excel yang diimpor | Pisahkan sheet menjadi file terpisah bila perlu |
+| Perubahan data **tidak bisa di-undo** | Unduh/backup data sebelum menyetujui `UPDATE`/`DELETE` |
+| Kuota default **15 pertanyaan per akun per hari** (UTC) | Bisa diubah lewat `DAILY_QUESTION_LIMIT` |
+| Hasil `SELECT` tidak dipaksa `LIMIT` | Hindari meminta seluruh isi tabel yang sangat besar |
+| Riwayat hanya tersimpan di browser | Tidak tersinkron antar perangkat |
+| Batas upload di Vercel | 4 MB per file (badan request 4.5 MB) |
+
+Daftar lengkap ada di [Batasan dan risiko](#batasan-dan-risiko).
+
+---
+
+## Tech stack
+
+Peran dan hubungan antar komponen dijelaskan di [Arsitektur dan alur program](#arsitektur-dan-alur-program). Bagian ini hanya mencatat detail implementasi.
+
+### Detail teknis
+
+| Lapisan | Catatan implementasi |
+|---|---|
+| Validasi | Pydantic v2 untuk skema request/response dan batas panjang |
+| Akses DB | URL dinormalisasi ke `postgresql+psycopg2://` |
+| Frontend | SPA dengan `lazy` code splitting; font di-host sendiri |
+| Ikon | `lucide-react` |
+| Metadata situs | `robots.txt`, `sitemap.xml`, `llms.txt`, `ai-catalog.json` di `frontend/public` |
+| Rate limit | Per IP, di memori proses (lihat batasan serverless) |
 
 ---
 
@@ -149,59 +463,6 @@ Dokumen ini menggambarkan mode publik **login-only**. Panduan `DEPLOY.md` dan `r
 - **Google OAuth** — login dengan akun Google asli.
 - Layar **Atur kata sandi baru** muncul otomatis saat pengguna datang dari tautan reset.
 - Sesi diverifikasi ke Supabase Auth; hasil verifikasi token di-cache 5 menit untuk mengurangi panggilan HTTP.
-
----
-
-## Arsitektur
-
-```mermaid
-flowchart LR
-    U[Browser] -->|HTTPS| F[Frontend Vercel<br/>React + Vite]
-    F -->|Login / refresh sesi| A[Supabase Auth]
-    F -->|Bearer token + request API| B[Backend Vercel<br/>FastAPI]
-    B -->|Verifikasi token| A
-    B -->|SQLAlchemy + psycopg2| D[(Supabase PostgreSQL)]
-    B -->|Prompt + skema live| G[Groq]
-    B -.->|Fallback bila Groq gagal| M[Google Gemini]
-
-    D --> P[public.workspaces<br/>public.usage_daily]
-    D --> W[ws_24hex<br/>tabel milik akun]
-```
-
-Alur satu pertanyaan:
-
-```text
-Pertanyaan pengguna
-  → verifikasi Bearer token
-  → cek kuota harian akun
-  → baca skema workspace real-time
-  → prompt ke Groq (fallback Gemini)
-  → bersihkan output LLM
-  → validasi SQL + batas schema/tabel
-  → SELECT: eksekusi read-only
-  → DML: kembalikan usulan, tunggu konfirmasi
-```
-
----
-
-## Tech stack
-
-| Lapisan | Teknologi | Catatan |
-|---|---|---|
-| Backend | FastAPI + Uvicorn | API, validasi request, dependency auth |
-| Validasi | Pydantic v2 | Skema request/response dan batas panjang |
-| Database | PostgreSQL 13+ | Supabase Free untuk produksi |
-| Akses DB | SQLAlchemy 2.x + `psycopg2-binary` | URL dinormalisasi ke `postgresql+psycopg2://` |
-| Upload | pandas + openpyxl + xlrd | CSV, XLSX, XLS |
-| LLM utama | Groq API (`openai/gpt-oss-120b`) | Dipanggil lewat HTTP `requests` |
-| LLM cadangan | Google Gemini (`google-generativeai`) | Fallback otomatis |
-| Auth | Supabase Auth | Google, email magic link/OTP, email + kata sandi |
-| Frontend | React 18 + Vite 5 | SPA, code splitting dengan `lazy` |
-| Styling | Tailwind CSS 3 | Desain “text → SQL desk” |
-| Grafik | Recharts | Bar chart dan line chart |
-| Ikon | lucide-react | Ikon antarmuka |
-| Hosting | Vercel Hobby | Frontend dan backend sebagai dua project |
-| Metadata situs | `robots.txt`, `sitemap.xml`, `llms.txt`, `ai-catalog.json` | Ada di `frontend/public` |
 
 ---
 

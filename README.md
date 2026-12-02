@@ -21,7 +21,7 @@ SIFT adalah aplikasi web untuk tim bisnis yang punya data (Excel, CSV, atau data
 
 ## Daftar isi
 
-- [Ringkasan](#ringkasan)
+- [Ringkasan lengkap](#ringkasan-lengkap)
 - [Untuk siapa aplikasi ini](#untuk-siapa-aplikasi-ini)
 - [Alur pengguna](#alur-pengguna)
 - [Alur sistem](#alur-sistem)
@@ -50,7 +50,11 @@ SIFT adalah aplikasi web untuk tim bisnis yang punya data (Excel, CSV, atau data
 
 ---
 
-## Ringkasan
+## Ringkasan lengkap
+
+**Kesimpulan:** SIFT adalah aplikasi web yang membuat data bisa ditanyai dengan bahasa sehari-hari. Pengguna mengunggah CSV/Excel, bertanya, lalu mendapat tabel, grafik, dan SQL — tanpa perlu menguasai SQL dan tanpa menunggu tim IT. Setiap akun punya ruang data sendiri, setiap perubahan data harus disetujui pengguna, dan setiap pertanyaan melewati kuota serta validasi sebelum menyentuh database. Aplikasi sudah berjalan di produksi (Vercel + Supabase), dan semua keputusan teknisnya tercatat di file ini — termasuk hal-hal yang belum selesai.
+
+### Empat pertanyaan inti
 
 | Pertanyaan | Jawaban singkat |
 |---|---|
@@ -58,9 +62,45 @@ SIFT adalah aplikasi web untuk tim bisnis yang punya data (Excel, CSV, atau data
 | **Apa yang dilakukan SIFT?** | Pengguna mengunggah datanya sendiri, bertanya dengan bahasa biasa, lalu langsung mendapat tabel, grafik, dan SQL-nya — tanpa perantara. |
 | **Bagaimana data antar pengguna dipisahkan?** | Satu akun = satu ruang data sendiri di PostgreSQL. Akun baru mulai kosong dan tidak bisa melihat data akun lain. |
 | **Apakah aman mengubah data?** | `INSERT`/`UPDATE`/`DELETE` tidak pernah dijalankan diam-diam. Sistem menampilkan SQL yang akan dijalankan, pengguna harus menyetujui dulu. |
-| **Bisa dicoba sekarang?** | Ya — <https://sql-analysis.vercel.app>, login dengan Google atau email. |
 
 Tujuan desainnya sederhana: **pengguna bisnis tidak perlu tahu SQL, tetapi tetap memegang kendali penuh atas datanya.**
+
+### Peta dokumentasi — satu baris per bagian
+
+| Bagian | Kesimpulan | Detail |
+|---|---|---|
+| Untuk siapa | Empat peran: analis/staf operasional, admin data, tim IT/support, dan pemilik data | [lihat](#untuk-siapa-aplikasi-ini) |
+| Alur pengguna | Masuk → unggah → pilih tabel → tanya → tabel/grafik/SQL → riwayat; perubahan data selalu lewat persetujuan | [lihat](#alur-pengguna) |
+| Alur sistem | Token → kuota → skema live → LLM (Groq, cadangan Gemini) → validasi SQL → SELECT *read-only* atau usulan DML | [lihat](#alur-sistem) |
+| Fitur utama | Upload CSV/Excel/SQL, isolasi schema per akun, validasi SQL, human-in-the-loop, grafik otomatis, login tiga cara | [lihat](#fitur-utama) |
+| Model data | Schema `public` hanya metadata (`workspaces`, `usage_daily`); data pengguna tinggal di schema `ws_<24 hex>` masing-masing | [lihat](#model-data-dan-isolasi-akun) |
+| Struktur proyek | Backend Python di root (`main.py`, `auth.py`, `llm.py`, dst.), frontend React di `frontend/`, migrasi di `supabase/migrations/` | [lihat](#struktur-proyek) |
+| Prasyarat & instalasi | Python 3.11+, Node 18+, PostgreSQL 13+, Groq key, project Supabase; instalasi lima langkah | [lihat](#instalasi) |
+| Konfigurasi environment | Wajib: `DATABASE_URL`, `GROQ_API_KEY`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`. Opsional: kuota, CORS, batas upload, rate limit | [lihat](#konfigurasi-environment) |
+| Menjalankan aplikasi | Backend `uvicorn main:app --port 8000`, frontend `npm run dev` (Vite, port 5173) | [lihat](#menjalankan-aplikasi) |
+| Deploy publik | Frontend dan backend sebagai dua project Vercel, database + auth di Supabase, health check `/api/health` | [lihat](#deploy-publik) |
+| Dokumentasi API | Enam endpoint (delapan skenario): `auth/me`, `quota`, `tables`, `ask` (SELECT & DML), `execute_confirmed`, `upload` (file & SQL) | [lihat](#dokumentasi-api) |
+| Aturan keamanan | Validasi SQL berbasis *state machine*, blocklist DDL/fungsi berbahaya, isolasi schema, rate limit per IP, CORS terbatas | [lihat](#aturan-keamanan) |
+| Verifikasi | `compileall`, `npm test`, build produksi, dan checklist manual; Lighthouse mobile 97 performa dengan aksesibilitas 100 | [lihat](#verifikasi) |
+| Batasan dan risiko | 13 poin terbuka, antara lain role database belum dipisah, tidak ada undo, belum ada audit log, rate limit masih in-memory | [lihat](#batasan-dan-risiko) |
+| Troubleshooting | 27 keluhan umum beserta penyebab dan solusinya (401, 403, 409, 413, 429, 503, CORS, upload) | [lihat](#troubleshooting) |
+| Roadmap | Sudah: auth, kuota, fallback LLM, konfirmasi operasi destruktif. Berikutnya: role DB terpisah, audit log, automated test + CI, pagination | [lihat](#roadmap) |
+| Kontribusi & lisensi | Pull request disertai skenario pengujian; file lisensi belum ditambahkan | [lihat](#kontribusi) |
+
+### Angka kunci
+
+| Metrik | Nilai |
+|---|---|
+| Endpoint API (skenario terdokumentasi) | 6 (8) |
+| Item checklist verifikasi manual | 15 |
+| Keluhan di tabel troubleshooting | 27 |
+| Batasan yang didokumentasikan | 13 |
+| Lighthouse mobile: performa / aksesibilitas / best practices / SEO | 97 / 100 / 100 / 100 |
+| Kuota default | 15 pertanyaan per akun per hari |
+| Timeout query | 60 detik |
+| Batas upload di Vercel | 4 MB per file |
+
+> **Kalau hanya punya satu menit:** baca **Kesimpulan** di atas, lalu baris **Batasan dan risiko** pada peta dokumentasi.
 
 ---
 

@@ -40,7 +40,7 @@ Tujuan desainnya sederhana: **pengguna bisnis tidak perlu tahu SQL, tetapi tetap
 |---|---|---|
 | Untuk siapa | Empat peran: analis/staf operasional, admin data, tim IT/support, dan pemilik data | [lihat](#untuk-siapa-aplikasi-ini) |
 | Alur pengguna | Masuk → unggah → pilih tabel → tanya → tabel/grafik/SQL → riwayat; perubahan data selalu lewat persetujuan | [lihat](#alur-pengguna) |
-| Alur sistem | Token → kuota → skema live → LLM (Groq, cadangan Gemini) → validasi SQL → SELECT *read-only* atau usulan DML | [lihat](#alur-sistem) |
+| Arsitektur & alur program | Login → kuota → skema live → LLM (Groq, cadangan Gemini) → validasi SQL → SELECT *read-only* atau usulan DML | [lihat](#arsitektur-dan-alur-program) |
 | Fitur utama | Upload CSV/Excel/SQL, isolasi schema per akun, validasi SQL, human-in-the-loop, grafik otomatis, login tiga cara | [lihat](#fitur-utama) |
 | Model data | Schema `public` hanya metadata (`workspaces`, `usage_daily`); data pengguna tinggal di schema `ws_<24 hex>` masing-masing | [lihat](#model-data-dan-isolasi-akun) |
 | Struktur proyek | Backend Python di root (`main.py`, `auth.py`, `llm.py`, dst.), frontend React di `frontend/`, migrasi di `supabase/migrations/` | [lihat](#struktur-proyek) |
@@ -78,7 +78,7 @@ Tujuan desainnya sederhana: **pengguna bisnis tidak perlu tahu SQL, tetapi tetap
 - [Ringkasan lengkap](#ringkasan-lengkap)
 - [Untuk siapa aplikasi ini](#untuk-siapa-aplikasi-ini)
 - [Alur pengguna](#alur-pengguna)
-- [Alur sistem](#alur-sistem)
+- [Arsitektur dan alur program](#arsitektur-dan-alur-program)
 - [Coba demonya](#coba-demonya)
 - [Yang perlu diketahui sebelum memakai](#yang-perlu-diketahui-sebelum-memakai)
 - [Tech stack](#tech-stack)
@@ -158,43 +158,176 @@ Aturan penting yang dijaga sistem:
 
 ---
 
-## Alur sistem
+## Arsitektur dan alur program
 
-Yang terjadi di belakang layar saat pengguna bertanya:
-
-```text
-Pertanyaan pengguna
-  → verifikasi Bearer token (Supabase Auth)
-  → cek kuota harian akun
-  → baca skema workspace real-time
-  → prompt ke Groq (fallback Gemini bila gagal/kena kuota)
-  → bersihkan output LLM (markdown, backtick, prefiks)
-  → validasi SQL + batas schema/tabel
-  → SELECT: eksekusi dalam transaksi READ-ONLY
-  → DML: kembalikan usulan, tunggu konfirmasi pengguna
-```
+Aplikasi ini sengaja dibuat dengan satu aturan: **browser tidak pernah dipercaya, dan LLM tidak pernah diberi kunci.** Semua keputusan yang menyangkut data ada di backend, dan semua yang menyentuh database harus lolos validasi lebih dulu.
 
 ```mermaid
-flowchart LR
-    U[Browser] -->|HTTPS| F[Frontend Vercel<br/>React + Vite]
-    F -->|Login / refresh sesi| A[Supabase Auth]
-    F -->|Bearer token + request API| B[Backend Vercel<br/>FastAPI]
-    B -->|Verifikasi token| A
-    B -->|SQLAlchemy + psycopg2| D[(Supabase PostgreSQL)]
-    B -->|Prompt + skema live| G[Groq]
-    B -.->|Fallback bila Groq gagal| M[Google Gemini]
+flowchart TB
+    subgraph Browser
+        UI["React 18 + Vite<br/>App.jsx + komponen"]
+        AX["axios + interceptor<br/>api.js"]
+    end
 
-    D --> P[public.workspaces<br/>public.usage_daily]
-    D --> W[ws_24hex<br/>tabel milik akun]
+    subgraph Supabase
+        AUTH["Supabase Auth<br/>token, OAuth, OTP"]
+        PG[("PostgreSQL<br/>public + ws_xxx")]
+    end
+
+    subgraph "Vercel — backend Python"
+        MW["Middleware<br/>rate limit + CORS"]
+        API["FastAPI<br/>main.py"]
+        AU["auth.py<br/>cache 5 menit"]
+        QU["quota.py"]
+        WS["workspaces.py"]
+        VAL["Validator SQL<br/>skeleton + schema"]
+    end
+
+    LLM["Groq (utama)<br/>Gemini (cadangan)"]
+
+    UI --> AX
+    AX -->|"HTTPS + Bearer token"| MW
+    MW --> API
+    API --> AU
+    AU -->|"verifikasi token"| AUTH
+    API --> QU
+    API --> WS
+    WS --> PG
+    API --> VAL
+    VAL --> PG
+    API -->|"prompt: skema + pertanyaan"| LLM
+    UI -.->|"login / sesi saja"| AUTH
 ```
 
-Pemisahan tanggung jawabnya:
+### Empat prinsip hubungan antar komponen
 
-| Lapisan | Tugas | Tidak melakukan |
-|---|---|---|
-| Frontend (React) | Menampilkan data, form, grafik, dan konfirmasi | Tidak menyimpan kredensial database, tidak memutuskan query |
-| Backend (FastAPI) | Auth, kuota, validasi SQL, eksekusi, isolasi schema | Tidak mempercayai input dari browser |
-| PostgreSQL | Menyimpan data per akun dan metadata aplikasi | Tidak membuka akses lintas akun |
+| Prinsip | Konsekuensinya |
+|---|---|
+| Browser tidak pernah menyentuh database | Tidak ada kredensial database di frontend; hanya backend yang memegang `DATABASE_URL` |
+| LLM tidak punya akses ke database | Groq/Gemini hanya menerima nama tabel, kolom, tipe, PK/FK — **bukan isi data** — dan hanya mengembalikan teks SQL |
+| Satu akun = satu schema | Schema ditentukan dari token login (`require_scope`), bukan dari input browser |
+| Perubahan data selalu dua langkah | `/api/ask` hanya mengusulkan; `/api/execute_confirmed` baru mengeksekusi setelah validasi ulang |
+
+### Komponen dan hubungannya
+
+| Komponen | Teknologi | Peran | Terhubung lewat |
+|---|---|---|---|
+| Antarmuka | React 18 + Vite 5 + Tailwind 3 + Recharts | Menampilkan form, tabel, grafik, dan panel konfirmasi | Backend (HTTPS/JSON); Supabase hanya untuk login |
+| Klien HTTP | axios + interceptor | Menempelkan `Authorization: Bearer` di setiap request, mendeteksi `401` | Backend |
+| Auth klien | `@supabase/supabase-js` | Login Google/OTP/password, menyimpan sesi | Supabase Auth |
+| API | FastAPI + Uvicorn + Pydantic | Endpoint, validasi request, orkestrasi alur | Seluruh komponen |
+| Middleware | Rate limit + CORS | Membatasi request mahal per IP; menambah header CORS pada respons error | Sebelum route dieksekusi |
+| Auth server | `auth.py` + cache 300 detik | Memverifikasi token ke Supabase, menyimpan hasil sementara | Supabase Auth |
+| Kuota | `quota.py` | Menghitung pemakaian harian per akun dan mengembalikannya bila LLM gagal | PostgreSQL `public.usage_daily` |
+| Workspace | `workspaces.py` | Membuat dan memastikan schema `ws_<24 hex>` milik akun | PostgreSQL |
+| Akses database | SQLAlchemy 2 + `psycopg2` | Connection pool, transaksi, `search_path`, `statement_timeout` | PostgreSQL |
+| Database | PostgreSQL 13+ (Supabase) | `public` untuk metadata, `ws_xxx` untuk data pengguna | Backend |
+| LLM | Groq `gpt-oss-120b`, cadangan Gemini | Menerjemahkan pertanyaan menjadi SQL | Backend (HTTPS), tanpa akses database |
+| Hosting | Vercel (dua project) | Menyajikan frontend statis dan backend serverless | Internet |
+
+Alasan pemilihan yang perlu diingat: Vite **code splitting** menjaga halaman awal tetap ringan; Tailwind memudahkan kontrol kontras dan aksesibilitas; SQLAlchemy dipakai karena butuh kendali transaksi (`READ ONLY`, timeout, `search_path`), bukan sekadar ORM; Supabase Auth menghindari membangun sistem login sendiri; Groq dipilih karena latensinya rendah dan kuota gratisnya besar, dengan Gemini sebagai jaring pengaman.
+
+### Alur program
+
+#### 1. Login dan sesi
+
+```text
+LoginScreen.jsx
+  → supabase.auth (Google / OTP / email + kata sandi)
+  → sesi disimpan supabase-js di browser (access_token)
+  → axios interceptor (api.js) menempelkan Bearer di setiap request
+  → backend: require_user() → verify_access_token() → cache 300 detik
+  → require_scope() → get_or_create_workspace(user.id) → schema ws_xxx
+```
+
+Token yang tidak valid **tidak** otomatis jatuh ke kunci akses bersama. Ini disengaja supaya sesi kedaluwarsa tidak diam-diam membaca data pemilik.
+
+#### 2. Upload data
+
+```text
+UploadDataset.jsx → POST /api/upload (multipart)
+  → middleware rate limit (10 request / 10 menit per IP)
+  → _read_upload(): cek ukuran file (4 MB di Vercel)
+  → kalau .sql:
+        validate_sql_script() → deteksi perintah destruktif
+        → ada DROP/TRUNCATE? 409 + daftar peringatan (belum dijalankan)
+        → setelah disetujui: dijalankan atomik dalam satu transaksi
+  → kalau .csv/.xlsx/.xls:
+        pandas membaca file → nama tabel/kolom dinormalisasi
+        → CREATE TABLE di schema akun (if_exists: fail / replace / append)
+        → INSERT baris
+  → respons: nama tabel + jumlah baris
+  → frontend memuat ulang daftar tabel di sidebar
+```
+
+#### 3. Tanya data (SELECT)
+
+```mermaid
+sequenceDiagram
+    participant U as Pengguna
+    participant F as React
+    participant M as Middleware
+    participant A as FastAPI
+    participant Q as quota.py
+    participant P as PostgreSQL
+    participant L as Groq / Gemini
+
+    U->>F: mengetik pertanyaan
+    F->>M: POST /api/ask + Bearer token
+    M->>M: cek rate limit (IP + path)
+    M->>A: teruskan request
+    A->>A: require_scope() → schema akun
+    A->>Q: try_consume(user)
+    Q->>P: perbarui usage_daily
+    A->>P: baca tabel, kolom, PK/FK
+    A->>L: prompt (skema + pertanyaan)
+    L-->>A: teks SQL
+    A->>A: normalize → validasi → batasi schema/tabel
+    A->>P: SELECT dalam transaksi READ ONLY
+    P-->>A: kolom + baris
+    A->>A: rollback transaksi
+    A-->>F: baris + header kuota + nama provider
+    F-->>U: tabel, grafik, dan SQL
+```
+
+Detail yang membedakan:
+
+- **Validasi bukan regex.** `sql_skeleton()` membaca SQL dengan *state machine* yang memahami komentar, string literal, quoted identifier, dan dollar-quoted block. `SELECT 'DROP TABLE'` tidak salah diblokir, dan trik seperti `DR/**/OP` tidak lolos.
+- **SELECT selalu `READ ONLY` + `statement_timeout` 60 detik, lalu `rollback`.** Tidak ada perubahan tak sengaja, dan query berat tidak menggantung.
+- **`search_path` diarahkan ke `ws_xxx`, bukan `public`.** Inilah yang membuat tabel tanpa nama schema otomatis jatuh ke ruang data akun.
+- **Kuota diambil sebelum LLM dipanggil dan dikembalikan bila provider gagal.** Pengguna tidak dirugikan oleh error di sisi kami.
+
+#### 4. Mengubah data (DML)
+
+```text
+POST /api/ask
+  → LLM menghasilkan UPDATE / DELETE / INSERT
+  → validate_generated_sql() → kind = "modify"
+  → TIDAK dieksekusi: kembalikan status "require_confirmation" + SQL
+
+Pengguna menekan "Izinkan Eksekusi"
+  → POST /api/execute_confirmed
+  → SQL dinormalisasi ulang dari payload
+  → validasi diulang dari nol (wajib "modify"; SELECT ditolak)
+  → batas schema + tabel diperiksa lagi
+  → execute_modification(): transaksi commit, timeout 60 detik
+  → respons: jumlah baris terpengaruh (rowcount)
+```
+
+Payload dari browser tidak dipercaya: query yang sama divalidasi ulang seolah-olah baru datang dari LLM.
+
+### Peta file
+
+| Bagian | File |
+|---|---|
+| Endpoint, validasi SQL, upload, rate limit, prompt | `main.py` |
+| Verifikasi token dan diagnostik login | `auth.py` |
+| Engine, session, normalisasi `DATABASE_URL` | `database.py` |
+| Pembuatan dan validasi schema per akun | `workspaces.py` |
+| Kuota harian per akun | `quota.py` |
+| Panggilan Groq (HTTP) dan urutan fallback | `llm.py`, `main.py` |
+| UI, state, dan komponen | `frontend/src/App.jsx`, `frontend/src/components/` |
+| Token otomatis dan peta endpoint | `frontend/src/api.js` |
 
 ---
 
@@ -227,20 +360,7 @@ Daftar lengkap ada di [Batasan dan risiko](#batasan-dan-risiko).
 
 ## Tech stack
 
-### Komponen inti
-
-| Bagian | Teknologi | Kenapa dipilih |
-|---|---|---|
-| Antarmuka | React 18 + Vite 5 | SPA cepat, code splitting supaya halaman awal ringan |
-| Styling | Tailwind CSS 3 | Konsistensi tampilan dan kontrol kontras/aksesibilitas |
-| Grafik | Recharts | Tabel hasil bisa langsung divisualisasikan tanpa konfigurasi |
-| API | FastAPI + Uvicorn | Validasi request rapi (Pydantic), OpenAPI otomatis, ringan untuk serverless |
-| Akses database | SQLAlchemy 2 + `psycopg2` | Kontrol transaksi: `READ ONLY`, timeout, dan `search_path` per akun |
-| Database | PostgreSQL 13+ (Supabase) | Satu schema per akun, RLS untuk tabel metadata |
-| Login | Supabase Auth | Google, tautan/OTP email, dan email + kata sandi tanpa membangun auth sendiri |
-| Pembaca file | pandas + openpyxl + xlrd | Menangani CSV, XLSX, dan XLS lama |
-| LLM | Groq (`openai/gpt-oss-120b`), cadangan Gemini | Latensi rendah; cadangan otomatis saat kuota habis |
-| Hosting | Vercel (frontend + backend) | Deploy terpisah, preview per perubahan |
+Peran dan hubungan antar komponen dijelaskan di [Arsitektur dan alur program](#arsitektur-dan-alur-program). Bagian ini hanya mencatat detail implementasi.
 
 ### Detail teknis
 

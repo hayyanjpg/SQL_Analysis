@@ -1,4 +1,4 @@
-# Hanya dependency untuk menjalankan test suite; tidak menggantikan requirements.txt aplikasi.
+#Hanya dependency untuk menjalankan test suite; tidak menggantikan requirements.txt aplikasi.
 pytest==9.*
 pytest-html==4.*
 httpx==0.28.*

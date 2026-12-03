@@ -1,6 +1,6 @@
 """
 main.py
-Backend FastAPI untuk Platform Manajemen Data Dinamis (Text-to-SQL).
+Backend FastAPI untuk Platform Manajemen Data Dinamis (Text--to--SQL).
 
 Fitur utama
 -----------

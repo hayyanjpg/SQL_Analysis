@@ -11,6 +11,7 @@ import internal.GlobalVariable
 
 class SiftWebKeywords {
 
+    // Membuat TestObject dinamis lewat kode (tanpa perlu file di Object Repository).
     @Keyword
     static TestObject makeTestObject(String id, String xpath) {
         TestObject to = new TestObject(id)
@@ -18,6 +19,7 @@ class SiftWebKeywords {
         return to
     }
 
+    // Membuka browser Chrome, maximize layar, lalu menuju URL aplikasi dan menunggu halaman selesai dimuat.
     @Keyword
     static void openApp() {
         WebUI.openBrowser('')
@@ -26,6 +28,7 @@ class SiftWebKeywords {
         WebUI.waitForPageLoad(GlobalVariable.TIMEOUT)
     }
 
+    // Mengisi form login pada tab 'Kata sandi' (default memakai akun dari Profiles/default).
     @Keyword
     static void login(String email = GlobalVariable.TEST_EMAIL, String password = GlobalVariable.TEST_PASSWORD) {
         WebUI.waitForElementClickable(findTestObject('Auth/btn_TabKataSandi'), GlobalVariable.TIMEOUT)
@@ -36,12 +39,14 @@ class SiftWebKeywords {
         WebUI.click(findTestObject('Auth/btn_Masuk'))
     }
 
+    // Menunggu dan memastikan kolom pertanyaan di halaman workspace sudah tampil (tanda login berhasil).
     @Keyword
     static void waitWorkspaceReady() {
         WebUI.waitForElementVisible(findTestObject('Workspace/txt_Question'), GlobalVariable.TIMEOUT)
         WebUI.verifyElementVisible(findTestObject('Workspace/txt_Question'))
     }
 
+    // Helper gabungan: buka aplikasi -> login -> tunggu sampai workspace siap dipakai.
     @Keyword
     static void loginAndOpenWorkspace(String email = GlobalVariable.TEST_EMAIL, String password = GlobalVariable.TEST_PASSWORD) {
         openApp()
@@ -49,6 +54,7 @@ class SiftWebKeywords {
         waitWorkspaceReady()
     }
 
+    // Menulis pertanyaan di workspace (hapus teks lama dulu) lalu klik tombol Jalankan.
     @Keyword
     static void askQuestion(String question) {
         WebUI.waitForElementVisible(findTestObject('Workspace/txt_Question'), GlobalVariable.TIMEOUT)
@@ -57,12 +63,14 @@ class SiftWebKeywords {
         WebUI.click(findTestObject('Workspace/btn_Jalankan'))
     }
 
+    // Mengambil path absolut file uji di folder Data Files/Upload agar portabel di Windows maupun Linux CI.
     @Keyword
     static String fixturePath(String fileName) {
         String base = RunConfiguration.getProjectDir().replace('\\', '/')
         return base + '/Data Files/Upload/' + fileName
     }
 
+    // Membuka dialog unggah dataset, memilih file, klik 'Ganti' jika tabel sudah ada (replace=true), lalu unggah.
     @Keyword
     static void uploadFile(String fileName, boolean replace = false) {
         WebUI.click(findTestObject('Workspace/btn_UnggahDataset'))
@@ -77,6 +85,7 @@ class SiftWebKeywords {
         WebUI.click(findTestObject('Upload/btn_UnggahFile'))
     }
 
+    // Menutup browser dengan aman (OPTIONAL agar tidak error jika browser sudah tertutup).
     @Keyword
     static void closeBrowserSafely() {
         WebUI.closeBrowser(FailureHandling.OPTIONAL)

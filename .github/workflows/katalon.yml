@@ -1,0 +1,117 @@
+name: QA - Katalon (SIFT)
+
+on:
+  push:
+    branches: ["main", "feat/**", "fix/**"]
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "frontend/dist/**"
+  pull_request:
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
+      - "frontend/dist/**"
+  schedule:
+    - cron: "0 22 * * *" # 05:00 WIB, ask/nightly (LLM quota)
+  workflow_dispatch:
+
+concurrency:
+  group: qa-katalon-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend-unit:
+    name: Frontend unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend deps
+        working-directory: frontend
+        run: npm ci
+      - name: Run frontend unit tests
+        working-directory: frontend
+        run: npm test
+
+  katalon-regression:
+    name: Katalon regression (no LLM)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    needs: frontend-unit
+    env:
+      SIFT_BASE_URL: https://sql-analysis.vercel.app
+      SIFT_API_BASE_URL: https://sql-analysis-el64.vercel.app
+      SIFT_TEST_EMAIL: ${{ secrets.SIFT_TEST_EMAIL }}
+      SIFT_TEST_PASSWORD: ${{ secrets.SIFT_TEST_PASSWORD }}
+      KATALON_API_KEY: ${{ secrets.KATALON_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Katalon Studio GitHub Action
+        uses: katalon-studio/katalon-studio-github-action@v5.0
+        with:
+          version: '11.7.0'
+          projectPath: '${{ github.workspace }}/katalon'
+          args: >-
+            -noSplash -runMode=console
+            -projectPath="${{ github.workspace }}/katalon/SIFT_Katalon.prj"
+            -retry=0
+            -testSuitePath="Test Suites/TS_Regression"
+            -executionProfile="default"
+            -browserType="Chrome (headless)"
+            -apiKey="${{ secrets.KATALON_API_KEY }}"
+            --config -webui.autoUpdateDrivers=true
+      - name: Upload Katalon Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: katalon-regression-${{ github.run_id }}
+          path: |
+            katalon/Reports/
+            katalon/bin/
+          if-no-files-found: warn
+          retention-days: 14
+
+  katalon-ask-nightly:
+    name: Katalon ask tests (LLM, nightly/manual)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    env:
+      SIFT_BASE_URL: https://sql-analysis.vercel.app
+      SIFT_API_BASE_URL: https://sql-analysis-el64.vercel.app
+      SIFT_TEST_EMAIL: ${{ secrets.SIFT_TEST_EMAIL }}
+      SIFT_TEST_PASSWORD: ${{ secrets.SIFT_TEST_PASSWORD }}
+      KATALON_API_KEY: ${{ secrets.KATALON_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Katalon Studio GitHub Action
+        uses: katalon-studio/katalon-studio-github-action@v5.0
+        with:
+          version: '11.7.0'
+          projectPath: '${{ github.workspace }}/katalon'
+          args: >-
+            -noSplash -runMode=console
+            -projectPath="${{ github.workspace }}/katalon/SIFT_Katalon.prj"
+            -retry=0
+            -testSuitePath="Test Suites/TS_Ask_Nightly"
+            -executionProfile="default"
+            -browserType="Chrome (headless)"
+            -apiKey="${{ secrets.KATALON_API_KEY }}"
+            --config -webui.autoUpdateDrivers=true
+      - name: Upload Katalon Ask Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: katalon-ask-${{ github.run_id }}
+          path: |
+            katalon/Reports/
+            katalon/bin/
+          if-no-files-found: warn
+          retention-days: 14

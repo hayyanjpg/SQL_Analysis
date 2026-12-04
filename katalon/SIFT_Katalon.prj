@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project>
+   <description>SIFT Web QA Automation - Katalon Studio (production: https://sql-analysis.vercel.app)</description>
+   <name>SIFT_Katalon</name>
+   <tag></tag>
+   <UUID>f6c2f1d0-7e4a-4b3a-9d1a-1a2b3c4d5e6f</UUID>
+   <migratedVersion>5.9.0</migratedVersion>
+   <pageLoadTimeout>30</pageLoadTimeout>
+   <sourceContent>
+      <sourceFolderList>
+         <sourceFolderConfiguration>
+            <url>Include/scripts/groovy</url>
+         </sourceFolderConfiguration>
+      </sourceFolderList>
+      <systemFolderList>
+         <systemFolderConfiguration><url>Include/scripts/groovy</url></systemFolderConfiguration>
+         <systemFolderConfiguration><url>Include/features</url></systemFolderConfiguration>
+         <systemFolderConfiguration><url>Include/config</url></systemFolderConfiguration>
+      </systemFolderList>
+   </sourceContent>
+   <type>WEBUI</type>
+</Project>

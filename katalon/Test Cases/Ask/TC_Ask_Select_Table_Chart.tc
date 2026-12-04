@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<TestCaseEntity>
+   <description>Pertanyaan SELECT menghasilkan tabel dan grafik (LLM, nightly)</description>
+   <name>TC_Ask_Select_Table_Chart</name>
+   <tag>ask,nightly,web</tag>
+   <comment></comment>
+   <testCaseGuid>11111111-0000-0000-0000-000000000007</testCaseGuid>
+</TestCaseEntity>

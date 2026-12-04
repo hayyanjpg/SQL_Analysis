@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<GlobalVariableEntities>
+   <description>Default profile - production SIFT</description>
+   <name>default</name>
+   <tag></tag>
+   <defaultProfile>true</defaultProfile>
+   <GlobalVariableEntity>
+      <description>Frontend base URL</description>
+      <initValue>'https://sql-analysis.vercel.app'</initValue>
+      <name>BASE_URL</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>Backend API base URL</description>
+      <initValue>'https://sql-analysis-el64.vercel.app'</initValue>
+      <name>API_BASE_URL</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>Supabase project URL (for token/API auth tests)</description>
+      <initValue>'https://zffawpuvxcpntrhglnik.supabase.co'</initValue>
+      <name>SUPABASE_URL</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>Supabase anon/publishable key (public)</description>
+      <initValue>'sb_publishable__0BXwQy4y-NLQYhOZ4ROtg_1kg0t6by'</initValue>
+      <name>SUPABASE_ANON_KEY</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>Test account email</description>
+      <initValue>'test@test.com'</initValue>
+      <name>TEST_EMAIL</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>Test account password</description>
+      <initValue>'test123!'</initValue>
+      <name>TEST_PASSWORD</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>Default explicit wait timeout seconds</description>
+      <initValue>30</initValue>
+      <name>TIMEOUT</name>
+   </GlobalVariableEntity>
+   <GlobalVariableEntity>
+      <description>Long timeout for LLM/ask operations</description>
+      <initValue>90</initValue>
+      <name>LONG_TIMEOUT</name>
+   </GlobalVariableEntity>
+</GlobalVariableEntities>

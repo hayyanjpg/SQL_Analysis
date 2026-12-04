@@ -42,6 +42,21 @@ artifacts/
 playwright-report/
 test-results/
 
+# Katalon Studio
+katalon/bin/
+katalon/Libs/
+katalon/.cache/
+katalon/Reports/
+katalon/.settings/
+katalon/.classpath
+katalon/.project
+katalon/Drivers/
+katalon/settings/external/
+katalon/settings/internal/com.kms.katalon.composer.testcase.properties
+katalon/settings/internal/com.kms.katalon.composer.project.properties
+katalon/settings/internal/com.kms.katalon.integration.analytics.properties
+katalon/settings/internal/com.kms.katalon.integration.qtest.properties
+
 # Editor & OS
 .vscode/
 .idea/
